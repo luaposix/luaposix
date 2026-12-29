@@ -99,6 +99,10 @@ static volatile sig_atomic_t signal_pending, defer_signal;
 static volatile sig_atomic_t signal_count = 0;
 static volatile sig_atomic_t signals[SIGNAL_QUEUE_MAX];
 
+static volatile lua_Hook orig_hook = NULL;
+static volatile int orig_hook_mask = 0;
+static volatile int orig_hook_count = 0;
+
 #define sigmacros_map \
 	MENTRY( _DFL ) \
 	MENTRY( _IGN )
@@ -128,7 +132,10 @@ sig_handle (lua_State *L, lua_Debug *LPOSIX_UNUSED (ar))
 	sigfillset(&mask);
 	sigprocmask(SIG_SETMASK, &mask, &oldmask);
 
-	lua_sethook(L, NULL, 0, 0);
+	lua_sethook(L, orig_hook, orig_hook_mask, orig_hook_count);
+	orig_hook = NULL;
+	orig_hook_mask = 0;
+	orig_hook_count = 0;
 
 	/* Get signal handlers table */
 	lua_pushlightuserdata(L, &signalL);
@@ -168,6 +175,9 @@ sig_postpone (int i)
 	/* Queue signals */
 	signals[signal_count] = i;
 	signal_count ++;
+	orig_hook = lua_gethook(signalL);
+	orig_hook_mask = lua_gethookmask(signalL);
+	orig_hook_count = lua_gethookcount(signalL);
 	lua_sethook(signalL, sig_handle, LUA_MASKCALL | LUA_MASKRET | LUA_MASKCOUNT, 1);
 	defer_signal--;
 	/* re-raise any pending signals */
