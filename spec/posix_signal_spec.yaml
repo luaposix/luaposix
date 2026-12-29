@@ -30,3 +30,17 @@ specify posix.signal:
 - describe signal:
   - context with bad arguments:
       badargs.diagnose("(int, ?function|string, ?int)", M.signal)
+  - it restores the debug hook after handling a signal:
+      local hook1 = function() end
+      local mask1 = "crl"
+      local count1 = 1234
+      debug.sethook(hook1, mask1, count1)
+      local sigctr = 0
+      M.signal(M.SIGALRM, function() sigctr = sigctr + 1 end)
+      M.raise(M.SIGALRM)
+      require("posix.unistd").sleep(3)
+      expect(sigctr).to_equal(1)
+      local hook2, mask2, count2 = debug.gethook()
+      expect(hook2).to_equal(hook1)
+      expect(mask2).to_equal(mask1)
+      expect(count2).to_equal(count1)
